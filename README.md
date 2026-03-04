@@ -51,3 +51,5 @@ python -m unittest discover -s tests -p "test_*.py"
 - `src/agent/runtime.py` - per-tick execution flow
 - `src/agent/run_dummy.py` - dummy environment simulator
 - `src/agent/io/ws_bridge.py` - Unreal bridge contract (WebSocket-ready stub)
+- `src/agent/io/contracts.py` - strict Unreal payload validation
+- `docs/UNREAL_INTERFACE_CONTRACT.md` - concrete Unreal JSON schema examples

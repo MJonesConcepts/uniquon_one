@@ -2,12 +2,13 @@ from __future__ import annotations
 
 import asyncio
 import json
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from typing import Any, Dict, Optional
 
 import websockets
 
 from ..runtime import UnifiedAgentRuntime
+from .contracts import parse_unreal_message
 
 
 @dataclass
@@ -32,16 +33,20 @@ class UnrealWebSocketBridge:
             while True:
                 raw = await ws.recv()
                 msg = json.loads(raw)
-                events = msg if isinstance(msg, list) else [msg]
-                result = self.runtime.tick(events)
-                await ws.send(
-                    json.dumps(
-                        {
-                            "window_id": result.window_id,
-                            "action": result.committed_action,
-                        }
-                    )
-                )
+                try:
+                    events = parse_unreal_message(msg)
+                    result = self.runtime.tick(events)
+                    outbound = {
+                        "window_id": result.window_id,
+                        "action": result.committed_action,
+                    }
+                except ValueError as exc:
+                    outbound = {
+                        "window_id": None,
+                        "action": {"type": "action.system", "safe_mode": True},
+                        "error": str(exc),
+                    }
+                await ws.send(json.dumps(outbound))
                 handled += 1
                 if max_messages is not None and handled >= max_messages:
                     return
