@@ -80,8 +80,13 @@ class EmotionEngine:
 class WorldModel:
     entities: Dict[str, Dict[str, Any]] = field(default_factory=dict)
     hazards: List[str] = field(default_factory=list)
+    positions: Dict[str, Any] = field(default_factory=dict)
+    velocities: Dict[str, Any] = field(default_factory=dict)
+    tags: Dict[str, Any] = field(default_factory=dict)
+    environmental_flags: List[str] = field(default_factory=list)
 
     def update(self, observations: List[Dict[str, Any]]) -> Dict[str, Any]:
+        """Merge claim.observation payloads into the world model."""
         for obs in observations:
             for obj in obs.get("objects", []):
                 obj_id = str(obj.get("id", obj.get("name", "unknown")))
@@ -89,7 +94,51 @@ class WorldModel:
             for flag in obs.get("threshold_flags", []):
                 if flag not in self.hazards:
                     self.hazards.append(flag)
-        return {"entities": self.entities, "hazards": self.hazards}
+        return self._snapshot()
+
+    def merge_world_state(self, world_states: List[Dict[str, Any]]) -> Dict[str, Any]:
+        """Merge structured world.state payloads into the world model.
+
+        Each world.state payload contains:
+        - entities: list of entity dicts (must have 'id')
+        - positions: dict mapping entity_id -> position
+        - velocities: dict mapping entity_id -> velocity
+        - tags: dict mapping entity_id -> tags
+        - environmental_flags: list of flag strings
+        """
+        for ws in world_states:
+            # Merge entities
+            for entity in ws.get("entities", []):
+                eid = str(entity.get("id", "unknown"))
+                self.entities[eid] = entity
+            # Merge positions
+            for eid, pos in ws.get("positions", {}).items():
+                self.positions[str(eid)] = pos
+            # Merge velocities
+            for eid, vel in ws.get("velocities", {}).items():
+                self.velocities[str(eid)] = vel
+            # Merge tags
+            for eid, tag_data in ws.get("tags", {}).items():
+                self.tags[str(eid)] = tag_data
+            # Merge environmental flags (deduplicated)
+            for flag in ws.get("environmental_flags", []):
+                if flag not in self.environmental_flags:
+                    self.environmental_flags.append(flag)
+                # Also add to hazards for backward compatibility
+                if flag not in self.hazards:
+                    self.hazards.append(flag)
+        return self._snapshot()
+
+    def _snapshot(self) -> Dict[str, Any]:
+        """Return current world model state as a dict."""
+        return {
+            "entities": self.entities,
+            "hazards": self.hazards,
+            "positions": self.positions,
+            "velocities": self.velocities,
+            "tags": self.tags,
+            "environmental_flags": self.environmental_flags,
+        }
 
 
 @dataclass
@@ -121,7 +170,14 @@ class ActiveMemory_Module(AgentModule):
     def process(self, blackboard: Blackboard, window_id: int, inbox: List[Dict[str, Any]]) -> None:
         observations = [e.payload for e in blackboard.events(window_id, kind="claim.observation")]
 
+        # Merge observation claims into world model
         world_state = self.world_model.update(observations)
+
+        # Merge structured world.state events (published by IO_Module)
+        ws_events = [e.payload for e in blackboard.events(window_id, kind="world.state")]
+        if ws_events:
+            world_state = self.world_model.merge_world_state(ws_events)
+
         blackboard.set_state("world_model", world_state)
 
         value_assessment = self.value_engine.assess(observations)

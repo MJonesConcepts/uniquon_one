@@ -1,9 +1,31 @@
-# Testing TODO — Remaining Coverage Areas
+# Phase 2.1–2.3 Implementation TODO
 
-- [x] 1. `tests/test_bridge_invalid_payload.py` — Invalid payload over WebSocket → safe_mode response
-- [x] 2. `tests/test_contracts_edge_cases.py` — Edge cases per sensor type (missing optional fields, empty arrays, zero values, wrong types)
-- [x] 3. `tests/test_world_state_ingestion.py` — world.state parsing + ActiveMemory world_model merge
-- [x] 4. `tests/test_protocol_edge_cases.py` — No challenges, all modules challenge, exactly one commit, no double challenge
-- [x] 5. `tests/test_bridge_stress.py` — Rapid sequential ticks, connection drop simulation
-- [x] 6. Run all tests and verify — **82 tests, all OK (44.15s)**
-- [ ] 7. Commit
+## 2.1 — world.state ingestion
+- [x] Add `"world.state"` to `STANDARD_KINDS` in `src/agent/messages.py`
+- [x] Update `IO_Module` to publish world.state events as dedicated kind
+- [x] Extend `WorldModel` with `merge_world_state()` for structured data (entities, positions, velocities, tags, environmental_flags)
+- [x] Update `ActiveMemory_Module.process()` to read world.state events from blackboard
+- [x] Add world.state events to `run_dummy.py`
+- [x] Add world.state events to `mock_unreal_server.py`
+- [x] Update/extend `tests/test_world_state_ingestion.py` (IO_Module publish, merge, multi-tick accumulation)
+
+## 2.2 — Pydantic models
+- [x] Add `pydantic>=2.0` to `requirements.txt` and install
+- [x] Create `src/agent/schemas.py` with pydantic models for all payloads + envelope
+- [x] Refactor `src/agent/io/contracts.py` to use pydantic sensor models
+- [x] Wire kind validation into `make_envelope()` in `src/agent/messages.py`
+- [x] Create `tests/test_schemas.py`
+- [x] Verify all existing tests still pass
+
+## 2.3 — Per-tick JSONL trace logging
+- [x] Create `src/agent/trace.py` with `TickTracer`, `TickTrace`, `TickTimer`
+- [x] Wire tracer into `src/agent/runtime.py` (optional, via constructor)
+- [x] Add `traces/` to `.gitignore`
+- [x] Create `tests/test_trace.py` (unit + integration with runtime)
+- [x] Run dummy environment to verify trace output
+
+## Final
+- [x] Run full test suite — 139 tests OK
+- [x] Run dummy environment — 10 ticks OK
+- [x] Run WebSocket harness — 5/5 ticks OK
+- [ ] Commit

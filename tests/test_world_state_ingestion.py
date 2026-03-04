@@ -173,6 +173,150 @@ class TestWorldStateContractValidation(unittest.TestCase):
         self.assertIn("environmental_flags", str(ctx.exception))
 
 
+class TestWorldModelMergeWorldState(unittest.TestCase):
+    """Tests for WorldModel.merge_world_state() — structured world.state payloads."""
+
+    def test_merge_entities(self) -> None:
+        wm = WorldModel()
+        ws = [{
+            "entities": [{"id": "e1", "kind": "npc"}, {"id": "e2", "kind": "item"}],
+            "positions": {},
+            "velocities": {},
+            "tags": {},
+            "environmental_flags": [],
+        }]
+        state = wm.merge_world_state(ws)
+        self.assertIn("e1", state["entities"])
+        self.assertIn("e2", state["entities"])
+        self.assertEqual(state["entities"]["e1"]["kind"], "npc")
+
+    def test_merge_positions_and_velocities(self) -> None:
+        wm = WorldModel()
+        ws = [{
+            "entities": [{"id": "e1"}],
+            "positions": {"e1": {"x": 1.0, "y": 2.0, "z": 0.0}},
+            "velocities": {"e1": {"x": 0.5, "y": 0.0, "z": 0.0}},
+            "tags": {},
+            "environmental_flags": [],
+        }]
+        state = wm.merge_world_state(ws)
+        self.assertEqual(state["positions"]["e1"]["x"], 1.0)
+        self.assertEqual(state["velocities"]["e1"]["x"], 0.5)
+
+    def test_merge_tags(self) -> None:
+        wm = WorldModel()
+        ws = [{
+            "entities": [],
+            "positions": {},
+            "velocities": {},
+            "tags": {"e1": ["friendly", "npc"]},
+            "environmental_flags": [],
+        }]
+        state = wm.merge_world_state(ws)
+        self.assertEqual(state["tags"]["e1"], ["friendly", "npc"])
+
+    def test_merge_environmental_flags_deduplicated(self) -> None:
+        wm = WorldModel()
+        ws1 = [{
+            "entities": [],
+            "positions": {},
+            "velocities": {},
+            "tags": {},
+            "environmental_flags": ["fog", "rain"],
+        }]
+        ws2 = [{
+            "entities": [],
+            "positions": {},
+            "velocities": {},
+            "tags": {},
+            "environmental_flags": ["fog", "snow"],
+        }]
+        wm.merge_world_state(ws1)
+        state = wm.merge_world_state(ws2)
+        self.assertEqual(len(state["environmental_flags"]), 3)
+        self.assertIn("fog", state["environmental_flags"])
+        self.assertIn("rain", state["environmental_flags"])
+        self.assertIn("snow", state["environmental_flags"])
+
+    def test_environmental_flags_also_added_to_hazards(self) -> None:
+        wm = WorldModel()
+        ws = [{
+            "entities": [],
+            "positions": {},
+            "velocities": {},
+            "tags": {},
+            "environmental_flags": ["toxic_zone"],
+        }]
+        state = wm.merge_world_state(ws)
+        self.assertIn("toxic_zone", state["hazards"])
+
+    def test_merge_updates_existing_entity(self) -> None:
+        wm = WorldModel()
+        ws1 = [{"entities": [{"id": "e1", "health": 100}], "positions": {}, "velocities": {}, "tags": {}, "environmental_flags": []}]
+        ws2 = [{"entities": [{"id": "e1", "health": 50}], "positions": {}, "velocities": {}, "tags": {}, "environmental_flags": []}]
+        wm.merge_world_state(ws1)
+        state = wm.merge_world_state(ws2)
+        self.assertEqual(state["entities"]["e1"]["health"], 50)
+
+    def test_empty_world_state(self) -> None:
+        wm = WorldModel()
+        state = wm.merge_world_state([{
+            "entities": [],
+            "positions": {},
+            "velocities": {},
+            "tags": {},
+            "environmental_flags": [],
+        }])
+        self.assertEqual(state["entities"], {})
+        self.assertEqual(state["positions"], {})
+
+    def test_snapshot_includes_all_fields(self) -> None:
+        wm = WorldModel()
+        state = wm.merge_world_state([{
+            "entities": [{"id": "e1"}],
+            "positions": {"e1": {"x": 0}},
+            "velocities": {"e1": {"vx": 0}},
+            "tags": {"e1": ["a"]},
+            "environmental_flags": ["flag1"],
+        }])
+        for key in ("entities", "hazards", "positions", "velocities", "tags", "environmental_flags"):
+            self.assertIn(key, state)
+
+
+class TestIOModuleWorldStatePublish(unittest.TestCase):
+    """Tests that IO_Module publishes world.state events under dedicated kind."""
+
+    def test_world_state_published_as_dedicated_kind(self) -> None:
+        from src.agent.modules.io_module import IO_Module
+        from src.agent.messages import make_envelope
+        io = IO_Module()
+        bb = Blackboard()
+        events = [{
+            "type": "world.state",
+            "entities": [{"id": "e1"}],
+            "positions": {},
+            "velocities": {},
+            "tags": {},
+            "environmental_flags": [],
+        }]
+        io.process(bb, 1, events)
+        # Should have both sensor.raw and world.state
+        raw_events = bb.events(1, kind="sensor.raw")
+        ws_events = bb.events(1, kind="world.state")
+        self.assertEqual(len(raw_events), 1)
+        self.assertEqual(len(ws_events), 1)
+        self.assertEqual(ws_events[0].payload["type"], "world.state")
+
+    def test_non_world_state_not_published_as_world_state_kind(self) -> None:
+        from src.agent.modules.io_module import IO_Module
+        io = IO_Module()
+        bb = Blackboard()
+        events = [{"type": "sensor.visual", "frame_id": 1, "detected_objects": [], "camera_pose": {}}]
+        io.process(bb, 1, events)
+        ws_events = bb.events(1, kind="world.state")
+        self.assertEqual(len(ws_events), 0)
+
+
 class TestRuntimeWorldStateTickFlow(unittest.TestCase):
     """End-to-end: runtime tick with world.state event updates world_model."""
 
@@ -197,6 +341,60 @@ class TestRuntimeWorldStateTickFlow(unittest.TestCase):
         self.assertIsNotNone(world_state)
         self.assertIn("npc_1", world_state["entities"])
         self.assertIn("smoke_warning", world_state["hazards"])
+
+    def test_tick_with_world_state_event_merges_entities(self) -> None:
+        runtime = UnifiedAgentRuntime()
+        events = [
+            {"type": "sensor.visual", "frame_id": 1, "detected_objects": [], "camera_pose": {}},
+            {"type": "sensor.audio", "sound_events": []},
+            {"type": "sensor.tactile", "collision_events": [], "contact_force": 0.1, "material_tags": []},
+            {"type": "sensor.olfactory", "gas_type": "none", "concentration": 0.0, "threshold_flags": []},
+            {
+                "type": "world.state",
+                "entities": [{"id": "npc_42", "kind": "guard"}],
+                "positions": {"npc_42": {"x": 10.0, "y": 5.0, "z": 0.0}},
+                "velocities": {"npc_42": {"x": 0.0, "y": 0.0, "z": 0.0}},
+                "tags": {"npc_42": ["hostile"]},
+                "environmental_flags": ["low_visibility"],
+            },
+        ]
+        runtime.tick(events)
+        world_state = runtime.blackboard.get_state("world_model")
+        self.assertIn("npc_42", world_state["entities"])
+        self.assertEqual(world_state["positions"]["npc_42"]["x"], 10.0)
+        self.assertIn("low_visibility", world_state["environmental_flags"])
+        self.assertIn("low_visibility", world_state["hazards"])
+
+    def test_multi_tick_world_state_accumulates(self) -> None:
+        runtime = UnifiedAgentRuntime()
+        base = [
+            {"type": "sensor.visual", "frame_id": 1, "detected_objects": [], "camera_pose": {}},
+            {"type": "sensor.audio", "sound_events": []},
+            {"type": "sensor.tactile", "collision_events": [], "contact_force": 0.1, "material_tags": []},
+            {"type": "sensor.olfactory", "gas_type": "none", "concentration": 0.0, "threshold_flags": []},
+        ]
+        ws1 = {
+            "type": "world.state",
+            "entities": [{"id": "e1", "kind": "npc"}],
+            "positions": {"e1": {"x": 1.0}},
+            "velocities": {},
+            "tags": {},
+            "environmental_flags": [],
+        }
+        ws2 = {
+            "type": "world.state",
+            "entities": [{"id": "e2", "kind": "item"}],
+            "positions": {"e2": {"x": 5.0}},
+            "velocities": {},
+            "tags": {},
+            "environmental_flags": ["rain"],
+        }
+        runtime.tick(base + [ws1])
+        runtime.tick(base + [ws2])
+        world_state = runtime.blackboard.get_state("world_model")
+        self.assertIn("e1", world_state["entities"])
+        self.assertIn("e2", world_state["entities"])
+        self.assertIn("rain", world_state["environmental_flags"])
 
 
 if __name__ == "__main__":

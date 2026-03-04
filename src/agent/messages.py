@@ -18,6 +18,7 @@ STANDARD_KINDS = {
     "imagination.result",
     "core_adjustment.request",
     "core_adjustment.decision",
+    "world.state",
 }
 
 
@@ -48,6 +49,8 @@ def make_envelope(
 ) -> Envelope:
     if not 0.0 <= confidence <= 1.0:
         raise ValueError("confidence must be between 0 and 1")
+    if kind not in STANDARD_KINDS:
+        raise ValueError(f"unknown kind '{kind}', expected one of {sorted(STANDARD_KINDS)}")
     return Envelope(
         msg_id=str(uuid4()),
         ts=utc_now_iso(),

@@ -30,6 +30,16 @@ def make_dummy_events(step: int):
             "concentration": 0.1,
             "threshold_flags": ["hazard"] if step % 6 == 0 else [],
         },
+        {
+            "type": "world.state",
+            "entities": [
+                {"id": f"entity-{step}", "kind": "npc", "health": 100},
+            ],
+            "positions": {f"entity-{step}": {"x": step * 1.0, "y": 0.0, "z": 0.0}},
+            "velocities": {f"entity-{step}": {"x": 0.5, "y": 0.0, "z": 0.0}},
+            "tags": {f"entity-{step}": ["friendly"]},
+            "environmental_flags": ["low_visibility"] if step % 3 == 0 else [],
+        },
     ]
     return base
 

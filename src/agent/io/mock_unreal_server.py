@@ -33,6 +33,14 @@ def make_sensor_packet(step: int) -> List[Dict[str, Any]]:
             "concentration": 0.0,
             "threshold_flags": [],
         },
+        {
+            "type": "world.state",
+            "entities": [{"id": f"entity-{step}", "kind": "npc"}],
+            "positions": {f"entity-{step}": {"x": float(step), "y": 0.0, "z": 0.0}},
+            "velocities": {f"entity-{step}": {"x": 0.5, "y": 0.0, "z": 0.0}},
+            "tags": {f"entity-{step}": ["friendly"]},
+            "environmental_flags": [],
+        },
     ]
 
 

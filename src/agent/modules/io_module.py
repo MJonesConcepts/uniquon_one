@@ -22,4 +22,17 @@ class IO_Module(AgentModule):
                     priority=10,
                 )
             )
+            # Also publish world.state events under a dedicated kind so
+            # ActiveMemory_Module can filter for them directly.
+            if event.get("type") == "world.state":
+                blackboard.publish(
+                    make_envelope(
+                        window_id=window_id,
+                        source=self.name,
+                        kind="world.state",
+                        payload=event,
+                        confidence=1.0,
+                        priority=9,
+                    )
+                )
 

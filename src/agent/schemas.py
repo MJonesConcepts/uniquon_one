@@ -1,0 +1,150 @@
+"""Pydantic models for all agent envelopes and payloads."""
+
+from __future__ import annotations
+
+from typing import Any, Dict, List, Optional, Union
+
+from pydantic import BaseModel, Field, field_validator
+
+
+# ---------------------------------------------------------------------------
+# Inbound sensor payloads (Unreal → Python)
+# ---------------------------------------------------------------------------
+
+
+class SensorVisualPayload(BaseModel):
+    type: str = "sensor.visual"
+    frame_id: int
+    detected_objects: List[Dict[str, Any]]
+    camera_pose: Dict[str, Any]
+    image: Optional[Any] = None  # optional raw
+
+
+class SensorAudioPayload(BaseModel):
+    type: str = "sensor.audio"
+    sound_events: List[Any]
+    speech_text: Optional[str] = None
+    timestamp: Optional[str] = None
+    audio_chunk: Optional[Any] = None
+
+
+class SensorTactilePayload(BaseModel):
+    type: str = "sensor.tactile"
+    collision_events: List[Any]
+    contact_force: Union[int, float]
+    material_tags: List[str]
+    timestamp: Optional[str] = None
+
+
+class SensorOlfactoryPayload(BaseModel):
+    type: str = "sensor.olfactory"
+    gas_type: str
+    concentration: Union[int, float]
+    threshold_flags: List[str]
+    timestamp: Optional[str] = None
+
+
+class WorldStatePayload(BaseModel):
+    type: str = "world.state"
+    entities: List[Any]
+    positions: Dict[str, Any]
+    velocities: Dict[str, Any]
+    tags: Dict[str, Any]
+    environmental_flags: List[str]
+
+
+# Map event type string → pydantic model
+SENSOR_MODEL_MAP: Dict[str, type[BaseModel]] = {
+    "sensor.visual": SensorVisualPayload,
+    "sensor.audio": SensorAudioPayload,
+    "sensor.tactile": SensorTactilePayload,
+    "sensor.olfactory": SensorOlfactoryPayload,
+    "world.state": WorldStatePayload,
+}
+
+
+# ---------------------------------------------------------------------------
+# Internal blackboard payloads
+# ---------------------------------------------------------------------------
+
+
+class ValueAssessmentPayload(BaseModel):
+    core_values: Any  # tuple in code, list in JSON
+    adaptive_values: Dict[str, float] = Field(default_factory=dict)
+    risk_pressure: float = 0.0
+    novelty: float = 0.0
+
+
+class EmotionStatePayload(BaseModel):
+    valence: float
+    arousal: float
+    dominance: float
+    uncertainty: float
+    urgency_pressure: float
+    social_warmth: float
+    playfulness: float
+    conflict_pressure: float
+    risk_posture: str
+    verification_bias: float
+    helpfulness_bias: float
+    comms_style: str
+    humor_enabled: bool
+
+
+class ImaginationResultPayload(BaseModel):
+    candidates: List[Dict[str, Any]] = Field(default_factory=list)
+
+
+class DecisionDraftPayload(BaseModel):
+    proposed_action: Dict[str, Any]
+    rationale: str
+    inputs: Dict[str, Any] = Field(default_factory=dict)
+
+
+class DecisionChallengePayload(BaseModel):
+    reason: str
+    recommendation: Optional[Dict[str, Any]] = None
+
+
+class DecisionCommitPayload(BaseModel):
+    proposed_action: Dict[str, Any]
+    rationale: str
+    inputs: Dict[str, Any] = Field(default_factory=dict)
+
+
+# ---------------------------------------------------------------------------
+# Envelope model
+# ---------------------------------------------------------------------------
+
+STANDARD_KINDS = {
+    "sensor.raw",
+    "claim.observation",
+    "value.assessment",
+    "emotion.state",
+    "decision.draft",
+    "decision.challenge",
+    "decision.commit",
+    "imagination.request",
+    "imagination.result",
+    "core_adjustment.request",
+    "core_adjustment.decision",
+    "world.state",
+}
+
+
+class EnvelopeModel(BaseModel):
+    msg_id: str
+    ts: str
+    window_id: int
+    source: str
+    kind: str
+    payload: Dict[str, Any]
+    confidence: float = Field(ge=0.0, le=1.0)
+    priority: int
+
+    @field_validator("kind")
+    @classmethod
+    def kind_must_be_standard(cls, v: str) -> str:
+        if v not in STANDARD_KINDS:
+            raise ValueError(f"unknown kind '{v}', expected one of {sorted(STANDARD_KINDS)}")
+        return v

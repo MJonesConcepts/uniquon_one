@@ -86,13 +86,13 @@ class TestVisualEdgeCases(unittest.TestCase):
 class TestAudioEdgeCases(unittest.TestCase):
 
     def test_valid_audio_without_speech_text(self) -> None:
-        """speech_text is optional — omitting it should be valid."""
+        """speech_text is optional — omitting it should be valid (None in output)."""
         event = {
             "type": "sensor.audio",
             "sound_events": [],
         }
         result = validate_sensor_event(event)
-        self.assertNotIn("speech_text", result or {})
+        self.assertIsNone(result.get("speech_text"))
 
     def test_valid_audio_with_speech_text(self) -> None:
         event = {
