@@ -1,5 +1,6 @@
 from .active_memory_module import ActiveMemory_Module
 from .auditory_module import Auditory_Module
+from .body_module import Body_Module
 from .io_module import IO_Module
 from .main_module import Main_Module
 from .olfactory_module import Olfactory_Module
@@ -14,6 +15,7 @@ __all__ = [
     "Auditory_Module",
     "Tactile_Module",
     "Olfactory_Module",
+    "Body_Module",
     "ActiveMemory_Module",
     "RemoteArchiveMemory_Module",
 ]

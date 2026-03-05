@@ -19,6 +19,8 @@ STANDARD_KINDS = {
     "core_adjustment.request",
     "core_adjustment.decision",
     "world.state",
+    "body.state",
+    "body.assessment",
 }
 
 

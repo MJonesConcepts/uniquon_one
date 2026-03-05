@@ -35,4 +35,17 @@ class IO_Module(AgentModule):
                         priority=9,
                     )
                 )
+            # Publish body.state events under a dedicated kind so
+            # Body_Module can filter for them directly.
+            if event.get("type") == "body.state":
+                blackboard.publish(
+                    make_envelope(
+                        window_id=window_id,
+                        source=self.name,
+                        kind="body.state",
+                        payload=event,
+                        confidence=1.0,
+                        priority=9,
+                    )
+                )
 

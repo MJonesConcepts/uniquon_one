@@ -104,6 +104,103 @@ On invalid inbound payloads, Python returns safe mode:
 }
 ```
 
+### `body.state`
+
+```json
+{
+  "type": "body.state",
+  "health": 0.85,
+  "current_stamina": 0.6,
+  "max_stamina": 1.0,
+  "injury_zones": [
+    { "zone": "left_leg", "severity": 0.3 }
+  ],
+  "temperature_exposure": 0.7,
+  "is_sheltered": false,
+  "is_near_companion": true
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| health | float 0-1 | Overall health from Unreal damage system |
+| current_stamina | float 0-1 | Current exertion capacity |
+| max_stamina | float 0-1 | Base stamina cap |
+| injury_zones | array | Per-limb injuries: `zone` (left_leg, right_leg, left_arm, right_arm, torso, head) + `severity` 0-1 |
+| temperature_exposure | float | 0=freezing, 0.5=comfortable, 1=burning |
+| is_sheltered | bool | Whether agent is inside shelter |
+| is_near_companion | bool | Whether player/companion is within proximity radius |
+
+Unreal must emit `body.state` every tick. The Python agent uses it to compute
+homeostatic drives (hunger, thirst, fatigue, pain, bladder pressure, temperature
+comfort, social need, morale) which modulate emotion, value assessment, and
+imagination rollouts.
+
+## Python → Unreal (Extended Action Types)
+
+### `action.rest`
+
+```json
+{
+  "window_id": 42,
+  "action": {
+    "type": "action.rest",
+    "rest_type": "sleep"
+  }
+}
+```
+
+`rest_type` values: `"sleep"`, `"sit"`, `"tend_wounds"`
+
+### `action.consume`
+
+```json
+{
+  "window_id": 42,
+  "action": {
+    "type": "action.consume",
+    "target": "food"
+  }
+}
+```
+
+`target` values: `"food"`, `"water"`
+
+### `action.eliminate`
+
+```json
+{
+  "window_id": 42,
+  "action": {
+    "type": "action.eliminate"
+  }
+}
+```
+
+Agent will seek a private location before executing. Unreal should play
+appropriate animation and reset bladder state.
+
+### Movement with body constraints
+
+All `action.move` commands now include body-derived hints:
+
+```json
+{
+  "window_id": 42,
+  "action": {
+    "type": "action.move",
+    "direction": "forward",
+    "speed": 0.28,
+    "gait_hint": "limp"
+  }
+}
+```
+
+`gait_hint` values: `"normal"`, `"fatigued"`, `"limp"`, `"crawl"`
+
+Unreal should select animation blend based on `gait_hint` and cap actual
+movement speed to `speed` (which is already body-constrained by the agent).
+
 ## Unreal Markers For Air Quality
 
 To simulate air quality in Unreal:

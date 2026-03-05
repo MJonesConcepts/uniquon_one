@@ -53,6 +53,42 @@ class WorldStatePayload(BaseModel):
     environmental_flags: List[str]
 
 
+class InjuryZone(BaseModel):
+    zone: str
+    severity: float = Field(ge=0.0, le=1.0)
+
+
+class BodyStatePayload(BaseModel):
+    """Inbound from Unreal: agent's physical body state."""
+    type: str = "body.state"
+    health: float = Field(ge=0.0, le=1.0)
+    current_stamina: float = Field(ge=0.0, le=1.0)
+    max_stamina: float = Field(ge=0.0, le=1.0, default=1.0)
+    injury_zones: List[Dict[str, Any]] = Field(default_factory=list)
+    temperature_exposure: float = Field(default=0.5)  # 0=freezing, 0.5=comfortable, 1=burning
+    is_sheltered: bool = False
+    is_near_companion: bool = False
+
+
+class BodyAssessmentPayload(BaseModel):
+    """Internal: computed homeostatic drive levels and body constraints."""
+    hunger: float = Field(ge=0.0, le=1.0)
+    thirst: float = Field(ge=0.0, le=1.0)
+    fatigue: float = Field(ge=0.0, le=1.0)
+    stamina: float = Field(ge=0.0, le=1.0)
+    pain: float = Field(ge=0.0, le=1.0)
+    bladder_pressure: float = Field(ge=0.0, le=1.0)
+    temperature_comfort: float = Field(ge=0.0, le=1.0)
+    social_need: float = Field(ge=0.0, le=1.0)
+    morale: float = Field(ge=0.0, le=1.0)
+    health: float = Field(ge=0.0, le=1.0)
+    movement_penalty: float = Field(ge=0.0, le=1.0)
+    max_speed_factor: float = Field(ge=0.0, le=1.0)
+    can_sprint: bool = True
+    gait_hint: str = "normal"  # normal, fatigued, limp, crawl
+    critical_needs: List[str] = Field(default_factory=list)
+
+
 # Map event type string → pydantic model
 SENSOR_MODEL_MAP: Dict[str, type[BaseModel]] = {
     "sensor.visual": SensorVisualPayload,
@@ -60,6 +96,7 @@ SENSOR_MODEL_MAP: Dict[str, type[BaseModel]] = {
     "sensor.tactile": SensorTactilePayload,
     "sensor.olfactory": SensorOlfactoryPayload,
     "world.state": WorldStatePayload,
+    "body.state": BodyStatePayload,
 }
 
 
@@ -129,6 +166,8 @@ STANDARD_KINDS = {
     "core_adjustment.request",
     "core_adjustment.decision",
     "world.state",
+    "body.state",
+    "body.assessment",
 }
 
 

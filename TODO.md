@@ -1,31 +1,32 @@
-# Phase 2.1–2.3 Implementation TODO
+# Phase 2.5 — Homeostatic Body System
 
-## 2.1 — world.state ingestion
-- [x] Add `"world.state"` to `STANDARD_KINDS` in `src/agent/messages.py`
-- [x] Update `IO_Module` to publish world.state events as dedicated kind
-- [x] Extend `WorldModel` with `merge_world_state()` for structured data (entities, positions, velocities, tags, environmental_flags)
-- [x] Update `ActiveMemory_Module.process()` to read world.state events from blackboard
-- [x] Add world.state events to `run_dummy.py`
-- [x] Add world.state events to `mock_unreal_server.py`
-- [x] Update/extend `tests/test_world_state_ingestion.py` (IO_Module publish, merge, multi-tick accumulation)
+## Step 1: Foundation
+- [x] Add `"body.state"` and `"body.assessment"` to `STANDARD_KINDS` in `messages.py`
+- [x] Add `BodyStatePayload` and `BodyAssessmentPayload` pydantic models to `schemas.py`
+- [x] Add `body.state` validator to `contracts.py` (SENSOR_MODEL_MAP)
+- [x] Extend `IO_Module` to publish `body.state` as dedicated kind
 
-## 2.2 — Pydantic models
-- [x] Add `pydantic>=2.0` to `requirements.txt` and install
-- [x] Create `src/agent/schemas.py` with pydantic models for all payloads + envelope
-- [x] Refactor `src/agent/io/contracts.py` to use pydantic sensor models
-- [x] Wire kind validation into `make_envelope()` in `src/agent/messages.py`
-- [x] Create `tests/test_schemas.py`
-- [x] Verify all existing tests still pass
+## Step 2: Body Module
+- [x] Create `src/agent/modules/body_module.py` with:
+  - `HomeostaticDrives` dataclass (hunger, thirst, fatigue, stamina, pain, bladder_pressure, temperature_comfort, social_need, morale)
+  - `BodyState` dataclass (health, stamina, injury_zones, temperature_exposure, is_sheltered, is_near_companion, movement_penalty)
+  - `HomeostaticDriveEngine` (tick-based decay/recovery logic)
+  - `Body_Module` (AgentModule) — reads body.state, updates drives, publishes body.assessment
+- [x] Export from `modules/__init__.py`
 
-## 2.3 — Per-tick JSONL trace logging
-- [x] Create `src/agent/trace.py` with `TickTracer`, `TickTrace`, `TickTimer`
-- [x] Wire tracer into `src/agent/runtime.py` (optional, via constructor)
-- [x] Add `traces/` to `.gitignore`
-- [x] Create `tests/test_trace.py` (unit + integration with runtime)
-- [x] Run dummy environment to verify trace output
+## Step 3: Wire into Pipeline
+- [x] Add `Body_Module` to `runtime.py` (between IO and sensory modules)
+- [x] Extend `ValueEngine.assess()` to accept body assessment → need-specific value pressure
+- [x] Extend `EmotionEngine.compute()` to accept body assessment → modulate emotion signals
+- [x] Extend `ImaginationEngine.rollout()` to filter/rank by body constraints
 
-## Final
-- [x] Run full test suite — 139 tests OK
-- [x] Run dummy environment — 10 ticks OK
-- [x] Run WebSocket harness — 5/5 ticks OK
+## Step 4: New Action Types
+- [x] Add `action.rest`, `action.consume`, `action.eliminate` to interface contract
+- [x] Update `docs/UNREAL_INTERFACE_CONTRACT.md` with body.state spec and new actions
+
+## Step 5: Testing & Integration
+- [x] Update `run_dummy.py` with body.state events
+- [x] Update `mock_unreal_server.py` with body.state events
+- [x] Create `tests/test_body_module.py` (40 tests)
+- [x] Run full test suite (179 tests pass)
 - [ ] Commit

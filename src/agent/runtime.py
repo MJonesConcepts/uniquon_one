@@ -8,6 +8,7 @@ from .messages import utc_now_iso
 from .modules import (
     ActiveMemory_Module,
     Auditory_Module,
+    Body_Module,
     IO_Module,
     Main_Module,
     Olfactory_Module,
@@ -30,13 +31,17 @@ class UnifiedAgentRuntime:
         self.blackboard = Blackboard()
         self.io_module = IO_Module()
         self.main_module = Main_Module()
+        self.body_module = Body_Module()
         self.visual_module = Visual_Module()
         self.auditory_module = Auditory_Module()
         self.tactile_module = Tactile_Module()
         self.olfactory_module = Olfactory_Module()
         self.active_memory_module = ActiveMemory_Module()
         self.remote_archive_module = RemoteArchiveMemory_Module()
+        # Body_Module runs first (after IO) so body.assessment is available
+        # to sensory modules and ActiveMemory.
         self.modules = [
+            self.body_module,
             self.visual_module,
             self.auditory_module,
             self.tactile_module,

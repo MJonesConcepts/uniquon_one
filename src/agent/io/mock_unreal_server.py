@@ -41,6 +41,16 @@ def make_sensor_packet(step: int) -> List[Dict[str, Any]]:
             "tags": {f"entity-{step}": ["friendly"]},
             "environmental_flags": [],
         },
+        {
+            "type": "body.state",
+            "health": max(0.3, 1.0 - step * 0.05),
+            "current_stamina": max(0.1, 1.0 - step * 0.08),
+            "max_stamina": 1.0,
+            "injury_zones": [{"zone": "left_leg", "severity": 0.3}] if step > 3 else [],
+            "temperature_exposure": 0.5,
+            "is_sheltered": True,
+            "is_near_companion": step % 2 == 0,
+        },
     ]
 
 
