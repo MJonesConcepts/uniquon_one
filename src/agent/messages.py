@@ -21,6 +21,8 @@ STANDARD_KINDS = {
     "world.state",
     "body.state",
     "body.assessment",
+    "goal.active",
+    "stance.update",
 }
 
 

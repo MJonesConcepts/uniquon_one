@@ -35,10 +35,22 @@ def make_sensor_packet(step: int) -> List[Dict[str, Any]]:
         },
         {
             "type": "world.state",
-            "entities": [{"id": f"entity-{step}", "kind": "npc"}],
-            "positions": {f"entity-{step}": {"x": float(step), "y": 0.0, "z": 0.0}},
-            "velocities": {f"entity-{step}": {"x": 0.5, "y": 0.0, "z": 0.0}},
-            "tags": {f"entity-{step}": ["friendly"]},
+            "entities": [
+                {"id": "player", "kind": "player", "health": 100, "activity": "exploring"},
+                {"id": f"entity-{step}", "kind": "npc"},
+            ],
+            "positions": {
+                "player": {"x": float(step) * 0.8, "y": 1.0, "z": 0.0},
+                f"entity-{step}": {"x": float(step), "y": 0.0, "z": 0.0},
+            },
+            "velocities": {
+                "player": {"x": 0.3, "y": 0.0, "z": 0.0},
+                f"entity-{step}": {"x": 0.5, "y": 0.0, "z": 0.0},
+            },
+            "tags": {
+                "player": ["companion"],
+                f"entity-{step}": ["friendly"],
+            },
             "environmental_flags": [],
         },
         {

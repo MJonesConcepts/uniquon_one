@@ -201,6 +201,105 @@ All `action.move` commands now include body-derived hints:
 Unreal should select animation blend based on `gait_hint` and cap actual
 movement speed to `speed` (which is already body-constrained by the agent).
 
+## Player Entity in `world.state`
+
+Unreal must include the player as a named entity in `world.state` so the agent
+can evaluate cooperation, initiative, and social proximity.
+
+```json
+{
+  "type": "world.state",
+  "entities": [
+    {"id": "player", "kind": "player", "health": 95, "activity": "exploring"},
+    {"id": "npc-01", "kind": "npc"}
+  ],
+  "positions": {
+    "player": [3.0, 1.0, 0.0],
+    "npc-01": [5.0, 2.0, 0.0]
+  },
+  "velocities": {
+    "player": [0.3, 0.0, 0.0],
+    "npc-01": [0.0, 0.0, 0.0]
+  },
+  "tags": {
+    "player": ["companion"],
+    "npc-01": ["friendly"]
+  },
+  "environmental_flags": []
+}
+```
+
+Required player entity fields:
+- `id`: always `"player"`
+- `kind`: `"player"`
+- `health`: float (0-100)
+- `activity`: string hint — `"exploring"`, `"combat"`, `"resting"`, `"crafting"`, etc.
+
+The agent uses player position/velocity to evaluate cooperation value and
+initiative opportunities.  The agent does NOT follow the player — it
+independently decides whether to cooperate, lead, or handle its own needs.
+
+## Agent Autonomy Actions
+
+In addition to the standard action types, the agent may emit these actions
+related to autonomous behavior:
+
+### `action.rest`
+```json
+{"type": "action.rest", "rest_type": "sleep"}
+{"type": "action.rest", "rest_type": "tend_wounds"}
+```
+
+### `action.consume`
+```json
+{"type": "action.consume", "target": "food"}
+{"type": "action.consume", "target": "water"}
+```
+
+### `action.eliminate`
+```json
+{"type": "action.eliminate"}
+```
+
+### Movement with gait hints
+```json
+{
+  "type": "action.move",
+  "direction": "forward",
+  "speed": 0.3,
+  "gait_hint": "limp"
+}
+```
+Valid `gait_hint` values: `"normal"`, `"fatigued"`, `"limp"`, `"crawl"`
+
+### Speech intent (agent communicating with player)
+```json
+{
+  "type": "action.move",
+  "direction": "forward",
+  "speed": 0.4,
+  "gait_hint": "normal",
+  "speak_intent": "I think we should go this way — I know a safer path"
+}
+```
+
+Unreal should render `speak_intent` as dialogue/speech bubble when present.
+
+## Agent Stance System
+
+The agent maintains an internal cooperation stance that Unreal can read from
+the committed action's metadata:
+
+| Stance | Meaning | Unreal Behavior |
+|---|---|---|
+| `cooperate` | Working with player | Stay near, assist, share resources |
+| `lead` | Agent knows better path | Move ahead, speak intent, gesture |
+| `independent` | Handling own needs | Move away, handle self-care, return later |
+| `rejoin` | Returning to player | Navigate back toward player position |
+
+Stance changes are logged in JSONL traces and published as `stance.update`
+events on the blackboard.
+
 ## Unreal Markers For Air Quality
 
 To simulate air quality in Unreal:

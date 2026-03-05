@@ -150,6 +150,55 @@ class DecisionCommitPayload(BaseModel):
 
 
 # ---------------------------------------------------------------------------
+# Autonomy / Goal system payloads
+# ---------------------------------------------------------------------------
+
+
+class Goal(BaseModel):
+    """A single goal in the agent's goal stack."""
+    goal_id: str
+    goal_type: str  # self_care, cooperate, lead, explore, investigate, social
+    target: Optional[str] = None  # entity id, location, or None
+    priority: float = Field(ge=0.0, le=1.0, default=0.5)
+    source: str = "internal"  # what generated this goal (body, world_model, player, curiosity)
+    reason: str = ""
+    status: str = "active"  # active, completed, expired, abandoned
+    expiry_ticks: Optional[int] = None  # auto-expire after N ticks, None = persistent
+    created_tick: int = 0
+
+    @field_validator("goal_type")
+    @classmethod
+    def goal_type_must_be_valid(cls, v: str) -> str:
+        valid = {"self_care", "cooperate", "lead", "explore", "investigate", "social"}
+        if v not in valid:
+            raise ValueError(f"unknown goal_type '{v}', expected one of {sorted(valid)}")
+        return v
+
+    @field_validator("status")
+    @classmethod
+    def status_must_be_valid(cls, v: str) -> str:
+        valid = {"active", "completed", "expired", "abandoned"}
+        if v not in valid:
+            raise ValueError(f"unknown status '{v}', expected one of {sorted(valid)}")
+        return v
+
+
+class GoalActivePayload(BaseModel):
+    """Published each tick: the agent's current goal stack."""
+    goals: List[Dict[str, Any]] = Field(default_factory=list)
+    active_goal: Optional[Dict[str, Any]] = None
+    stance: str = "cooperate"  # cooperate, lead, independent, rejoin
+
+
+class StanceUpdatePayload(BaseModel):
+    """Published when the agent's cooperation stance changes."""
+    previous_stance: str
+    new_stance: str
+    reason: str
+    trigger_goal: Optional[str] = None  # goal_id that caused the change
+
+
+# ---------------------------------------------------------------------------
 # Envelope model
 # ---------------------------------------------------------------------------
 
@@ -168,6 +217,8 @@ STANDARD_KINDS = {
     "world.state",
     "body.state",
     "body.assessment",
+    "goal.active",
+    "stance.update",
 }
 
 
